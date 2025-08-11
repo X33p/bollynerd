@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>BollyNerd Battle</title>
+<style>
+  :root{
+    --bg:#0b0c0f; --card:#0f1720; --accent:#ffcc00; --muted:#98a2b3; --danger:#ff5c5c;
+    --chip-bg: rgba(255,255,255,0.03);
+  }
+  *{box-sizing:border-box;font-family:Inter,system-ui,Segoe UI,Roboto,Arial}
+  body{margin:0;background:var(--bg);color:#eef2ff;min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:28px}
+  .app{width:1050px;max-width:98%;display:grid;grid-template-columns:1fr 360px;gap:20px}
+  header{grid-column:1/-1;display:flex;align-items:center;gap:12px;margin-bottom:6px}
+  h1{margin:0;font-size:20px;color:var(--accent)}
+  .controls{margin-left:auto;display:flex;gap:8px;align-items:center}
+  .btn{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--muted)}
+  .btn.primary{background:linear-gradient(90deg,#2b6ffb,#8b5cf6);color:white;border:none}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:14px;border-radius:10px}
+  .left{display:flex;flex-direction:column;gap:14px}
+  .timeline{position:relative;padding:12px}
+  .movie-card{background:var(--card);border-radius:12px;padding:14px;box-shadow:0 6px 20px rgba(2,6,23,0.6);border:2px solid rgba(255,255,255,0.02);position:relative;display:flex;gap:12px;align-items:flex-start}
+  .movie-card.top{border-color: #9b5cf6; box-shadow:0 8px 26px rgba(155,92,246,0.12)}
+  .movie-card.highlight{border-color: #f59e0b}
+  .poster{width:72px;height:100px;background:#06121a;border-radius:6px;flex-shrink:0;background-size:cover;background-position:center}
+  .meta{flex:1}
+  .title{font-weight:700;font-size:16px}
+  .year-genre{color:var(--muted);font-size:13px;margin-top:6px}
+  .link-chip{display:inline-flex;gap:8px;align-items:center;background:var(--chip-bg);padding:8px;border-radius:10px;margin:6px 6px 0 0}
+  .chip-name{font-size:13px;color:#e6eaff}
+  .chip-used{font-size:12px;color:var(--muted);padding-left:6px}
+  .chip-disabled{opacity:0.35;text-decoration:line-through}
+  .connector{width:4px;background:linear-gradient(180deg,var(--accent),#9b5cf6);height:28px;margin:8px auto;border-radius:4px}
+  /* suggestions */
+  .search-row{display:flex;gap:8px;align-items:center}
+  input[type="text"]{flex:1;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit}
+  .suggestions{position:relative}
+  .suggestions-list{position:absolute;left:0;right:0;top:42px;background:var(--card);border-radius:8px;padding:6px;border:1px solid rgba(255,255,255,0.04);max-height:220px;overflow:auto;z-index:50}
+  .suggestion{padding:8px;border-radius:8px;display:flex;justify-content:space-between;gap:8px;cursor:pointer}
+  .suggestion:hover{background:rgba(255,255,255,0.02)}
+  .small{font-size:13px;color:var(--muted)}
+  .right .card{position:sticky;top:28px}
+  .controls .select{padding:8px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.04);color:inherit}
+  .status-row{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:8px}
+  .timer{font-weight:800;font-size:22px;color:var(--accent)}
+  .timer.warn{color:var(--danger);text-shadow:0 0 8px rgba(255,92,92,0.12)}
+  .newgame{background:#111;border:1px solid rgba(255,255,255,0.04);padding:8px 12px;border-radius:8px;cursor:pointer;color:var(--muted)}
+  .used-x{background:#2b2b2b;padding:4px 8px;border-radius:6px;margin-left:8px;font-size:12px;color:#ffbcbc}\n</style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>BollyNerd Battle</h1>
+      <div class="controls">
+        <select id="modeSelect" class="select" title="Opponent"> 
+          <option value="ai">Play vs AI</option>
+          <option value="human">Pass & Play</option>
+        </select>
+        <button class="btn" id="newGameBtn">New Game</button>
+        <button class="btn primary" id="startBtn">Start / Restart</button>
+      </div>
+    </header>
+
+    <div class="left">
+      <div class="card">
+        <div class="status-row">
+          <div>
+            <div class="small">Previous movie</div>
+            <div id="prevTitle" class="title">—</div>
+            <div id="prevMeta" class="year-genre">—</div>
+          </div>
+          <div style="text-align:right">
+            <div class="small">Turn</div>
+            <div id="turnPlayer" class="small">—</div>
+            <div id="timer" class="timer">60</div>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:10px;align-items:center">
+          <div style="flex:1" class="suggestions">
+            <input id="movieInput" type="text" placeholder="Type Bollywood movie title..." autocomplete="off">
+            <div id="suggestionsList" class="suggestions-list" style="display:none"></div>
+          </div>
+          <button class="btn" id="playBtn">Play</button>
+          <button class="btn" id="hintBtn">Hint</button>
+        </div>
+
+        <div style="margin-top:12px" id="hintArea" class="small"></div>
+      </div>
+
+      <div class="timeline card" id="timelineArea" style="min-height:420px">
+        <!-- Movie cards will be injected here -->
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <div class="small">Players</div>
+            <div><strong id="playerName">You</strong> <span class="small">vs</span> <strong id="opponentName">CineBot</strong></div>
+          </div>
+          <div style="text-align:right">
+            <div class="small">Lifelines</div>
+            <div class="small">Hint x1 · Skip x1</div>
+          </div>
+        </div>
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,0.03);margin:12px 0">
+        <div class="small">Game log</div>
+        <div id="log" style="max-height:240px;overflow:auto;margin-top:8px;font-size:13px;color:var(--muted)"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* ---------- CONFIG (use your TMDB key) ---------- */
+const TMDB_API_KEY = '0cbd54748f57298bde31eb2ec86e59f7';
+const TMDB_BASE = 'https://api.themoviedb.org/3';
+const POOL_PAGES = 3; // pages of popular Hindi movies for AI pool
+
+/* ---------- STATE ---------- */
+let state = {
+  pool: [], // cached popular Hindi movies (basic data)
+  creditsCache: new Map(), // movieId -> enriched data { id,title,year,poster,genre,people }
+  played: [], // newest-first: [{id,title,year,poster,genre,linkPeople:[],linkUsageSnapshot:{name:count}}]
+  linkUsage: {}, // global counts per person (how many times used as link)
+  lastPeople: [], // array of names for last played movie
+  currentPlayer: 'human', // 'human' | 'ai' | 'human2' (for pass&play)
+  mode: 'ai', // 'ai' or 'human'
+  timerId: null,
+  timeLeft: 60,
+  started: false
+};
+
+/* ---------- DOM ---------- */
+const startBtn = document.getElementById('startBtn');
+const newGameBtn = document.getElementById('newGameBtn');
+const playBtn = document.getElementById('playBtn');
+const hintBtn = document.getElementById('hintBtn');
+const movieInput = document.getElementById('movieInput');
+const suggestionsList = document.getElementById('suggestionsList');
+const timelineArea = document.getElementById('timelineArea');
+const prevTitle = document.getElementById('prevTitle');
+const prevMeta = document.getElementById('prevMeta');
+const timerEl = document.getElementById('timer');
+const turnPlayer = document.getElementById('turnPlayer');
+const logEl = document.getElementById('log');
+const modeSelect = document.getElementById('modeSelect');
+const playerNameEl = document.getElementById('playerName');
+const opponentNameEl = document.getElementById('opponentName');
+const hintArea = document.getElementById('hintArea');
+
+/* ---------- HELPERS: TMDB ---------- */
+async function tmdbFetch(path, params={}) {
+  const url = new URL(TMDB_BASE + path);
+  url.searchParams.set('api_key', TMDB_API_KEY);
+  for (const k of Object.keys(params)) url.searchParams.set(k, params[k]);
+  const res = await fetch(url.toString());
+  if (!res.ok) throw new Error('TMDB error: ' + res.status);
+  return res.json();
+}
+
+async function fetchPool() {
+  // fetch multiple pages of popular Hindi movies to give AI options
+  state.pool = [];
+  for (let p=1;p<=POOL_PAGES;p++) {
+    const data = await tmdbFetch('/discover/movie', {with_original_language:'hi', sort_by:'popularity.desc', page:p});
+    state.pool.push(...(data.results || []));
+  }
+}
+
+async function fetchMovieEnriched(movieBasic) {
+  // movieBasic: {id,title,release_date,poster_path}
+  if (state.creditsCache.has(movieBasic.id)) return state.creditsCache.get(movieBasic.id);
+  const [credits, details] = await Promise.all([
+    tmdbFetch(`/movie/${movieBasic.id}/credits`),
+    tmdbFetch(`/movie/${movieBasic.id}`)
+  ]);
+  const cast = (credits.cast||[]).slice(0,30).map(c=>c.name);
+  const crew = (credits.crew||[]).filter(c => ['Director','Screenplay','Writer','Original Music Composer','Director of Photography','Cinematography','Composer'].includes(c.job) || ['Directing','Writing','Sound'].includes(c.department)).slice(0,30).map(c=>c.name);
+  const people = Array.from(new Set([...cast, ...crew]));
+  const enriched = {
+    id: movieBasic.id,
+    title: movieBasic.title,
+    year: movieBasic.release_date ? movieBasic.release_date.split('-')[0] : '',
+    poster: movieBasic.poster_path ? `https://image.tmdb.org/t/p/w154${movieBasic.poster_path}` : '',
+    genre: (details.genres && details.genres[0]) ? details.genres[0].name : '',
+    people
+  };
+  state.creditsCache.set(movieBasic.id, enriched);
+  return enriched;
+}
+
+/* ---------- GAME CORE ---------- */
+
+function log(msg) {
+  const d = document.createElement('div'); d.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  logEl.prepend(d);
+}
+
+function resetState() {
+  state.played = [];
+  state.linkUsage = {};
+  state.lastPeople = [];
+  state.currentPlayer = 'human';
+  state.started = false;
+  clearInterval(state.timerId);
+  state.timeLeft = 60;
+  timerEl.textContent = '60';
+  turnPlayer.textContent = '—';
+  timelineArea.innerHTML = '';
+  logEl.innerHTML = '';
+  hintArea.textContent = '';
+}
+
+/* Start a new match: fetch pool, pick starter, prefetch starter credits */
+async function startGame() {
+  resetState();
+  state.mode = modeSelect.value;
+  playerNameEl.textContent = 'You';
+  opponentNameEl.textContent = state.mode === 'ai' ? 'CineBot' : 'Opponent';
+  log('Preparing pool and starting game...');
+  await fetchPool();
+  // pick a starter from pool (random)
+  const starterBasic = state.pool[Math.floor(Math.random()*state.pool.length)];
+  const starter = await fetchMovieEnriched(starterBasic);
+  // set played with newest-first (unshift)
+  state.played.unshift({ ...starter, linkPeople: null, linkUsageSnapshot: {} });
+  // track lastPeople
+  state.lastPeople = starter.people.slice();
+  // initialize counts for starter people to 0
+  starter.people.forEach(n => state.linkUsage[n] = state.linkUsage[n] || 0);
+  state.started = true;
+  state.currentPlayer = Math.random() < 0.5 ? 'human' : (state.mode === 'ai' ? 'ai' : 'human2');
+  updateUI();
+  startTimer();
+  log(`Game started. Starter: ${starter.title} (${starter.year}). ${state.currentPlayer === 'human' ? 'You' : (state.currentPlayer==='ai' ? 'CineBot' : 'Opponent')} goes first.`);
+  if (state.currentPlayer === 'ai' && state.mode === 'ai') setTimeout(aiMove, 900 + Math.random()*900);
+}
+
+/* Validate move: movie enriched required */
+function validateMove(enriched) {
+  if (!state.started) return 'Game not started';
+  if (state.played.some(p => p.id === enriched.id)) return 'Movie already played';
+  // intersection with last
+  const shared = enriched.people.filter(p => state.lastPeople.includes(p));
+  if (!shared.length) return 'No shared cast/crew with previous movie';
+  // filter out those exhausted (>=3)
+  const allowed = shared.filter(p => (state.linkUsage[p] || 0) < 3);
+  if (!allowed.length) return 'All possible link people are exhausted (used 3x)';
+  return { shared, allowed };
+}
+
+/* Apply a valid move */
+function applyMove(enriched, usedPeople=null) {
+  // determine shared & allowed
+  const res = validateMove(enriched);
+  if (typeof res === 'string') { log('Invalid move: '+res); return false; }
+  // choose usedPeople if provided (array) else choose allowed
+  let chosen = usedPeople;
+  if (!chosen) {
+    // pick allowed ones but unique; prefer people with lower usage
+    const allowed = res.allowed.slice().sort((a,b) => (state.linkUsage[a]||0) - (state.linkUsage[b]||0));
+    chosen = [allowed[0]]; // choose at least one link person (we keep it simple)
+  }
+  // ensure unique and respect cap
+  chosen = Array.from(new Set(chosen)).filter(p => (state.linkUsage[p]||0) < 3);
+  if (!chosen.length) return false;
+  // increment usage snapshot and global counts
+  const snapshot = {};
+  chosen.forEach(p => {
+    state.linkUsage[p] = (state.linkUsage[p]||0) + 1;
+    snapshot[p] = state.linkUsage[p];
+  });
+  // unshift to played (newest first)
+  state.played.unshift({ ...enriched, linkPeople: chosen, linkUsageSnapshot: {...snapshot} });
+  // update lastPeople to this movie's people
+  state.lastPeople = enriched.people.slice();
+  updateUI();
+  log(`${(state.currentPlayer==='human'?'You': (state.currentPlayer==='ai'?'CineBot':'Opponent'))} played ${enriched.title} — linked via: ${chosen.join(', ')}`);
+  return true;
+}
+
+/* ---------- RENDER ---------- */
+
+function renderChip(name) {
+  const used = state.linkUsage[name]||0;
+  const exhausted = used >= 3;
+  return `<span class="link-chip ${exhausted ? 'chip-disabled' : ''}">
+            <span class="chip-name">${name}</span>
+            <span class="chip-used">${used}/3</span>
+          </span>`;
+}
+
+function updateUI() {
+  // prev movie info: top of played (most recent)
+  const top = state.played[0];
+  prevTitle.textContent = top ? top.title : '—';
+  prevMeta.textContent = top ? `${top.year || ''} ${top.genre ? ' · ' + top.genre : ''}` : '—';
+  // timer & player
+  turnPlayer.textContent = state.currentPlayer === 'human' ? 'You' : (state.currentPlayer === 'ai' ? 'CineBot' : 'Opponent');
+  timerEl.textContent = String(state.timeLeft).padStart(2,'0');
+  timerEl.classList.toggle('warn', state.timeLeft <= 10);
+  // timeline render newest-first vertically (like screenshot)
+  timelineArea.innerHTML = '';
+  state.played.forEach((m, idx) => {
+    const card = document.createElement('div');
+    const isTop = idx===0;
+    card.className = 'movie-card' + (isTop ? ' top':'');
+    // left: small poster if available
+    const poster = document.createElement('div');
+    poster.className = 'poster';
+    poster.style.backgroundImage = m.poster ? `url(${m.poster})` : '';
+    // meta
+    const meta = document.createElement('div'); meta.className='meta';
+    meta.innerHTML = `<div class="title">${m.title}</div>
+                      <div class="year-genre small">${m.year ? '('+m.year+')':''} ${m.genre? ' · ' + m.genre: ''}</div>`;
+    // link chips
+    if (m.linkPeople && m.linkPeople.length) {
+      const chipRow = document.createElement('div');
+      chipRow.innerHTML = m.linkPeople.map(name => renderChip(name)).join('');
+      meta.appendChild(chipRow);
+    } else if (!m.linkPeople) {
+      // starter marker
+      const s = document.createElement('div'); s.className='small'; s.textContent = 'Starter movie'; meta.appendChild(s);
+    }
+    card.appendChild(poster);
+    card.appendChild(meta);
+    // below card: connector and small area showing link-persons with X when exhausted
+    timelineArea.appendChild(card);
+    // after each (except last in list) show connector with small box listing all possible link people and their remaining counts (so user sees which are usable)
+    if (idx < state.played.length - 1) {
+      const connector = document.createElement('div');
+      connector.style.textAlign = 'center';
+      connector.innerHTML = `<div class="connector" style="height:10px;margin:10px auto 8px;width:4px;background:linear-gradient(180deg,#ffcc00,#9b5cf6);"></div>`;
+      // compute intersection between this movie and the next (m vs played[idx+1])
+      const next = state.played[idx+1];
+      const shared = m.people.filter(p => next.people.includes(p));
+      // unique + show count and X if exhausted
+      const uniqueShared = Array.from(new Set(shared));
+      if (uniqueShared.length) {
+        const box = document.createElement('div');
+        box.style.display = 'inline-block';
+        box.style.background = 'rgba(255,255,255,0.02)';
+        box.style.padding = '8px';
+        box.style.borderRadius = '8px';
+        box.style.marginTop = '6px';
+        box.style.minWidth = '220px';
+        box.innerHTML = uniqueShared.map(name => {
+          const used = state.linkUsage[name]||0;
+          return `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 10px;border-radius:6px;margin-bottom:6px;background:rgba(0,0,0,0.14)">
+                    <div style="display:flex;gap:10px;align-items:center;color:#e6eaff">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" style="opacity:0.9"><path d="M5 12h14" stroke="#9b5cf6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      <div style="font-size:13px">${name}</div>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;">
+                      <div style="font-size:12px;color:${used>=3? '#ff9b9b': 'var(--muted)'}">${used}/3</div>
+                      ${used>=3 ? '<div class="used-x">✖</div>' : ''}
+                    </div>
+                  </div>`;
+        }).join('');
+        connector.appendChild(box);
+      } else {
+        connector.innerHTML += `<div class="small" style="margin-top:6px;color:var(--muted)">No visible shared people</div>`;
+      }
+      timelineArea.appendChild(connector);
+    }
+  });
+}
+
+/* ---------- SUGGESTIONS / SEARCH ---------- */
+let suggestTimeout = null;
+movieInput.addEventListener('input', () => {
+  clearTimeout(suggestTimeout);
+  const q = movieInput.value.trim();
+  if (!q) { suggestionsList.style.display='none'; suggestionsList.innerHTML=''; return; }
+  suggestTimeout = setTimeout(async () => {
+    try {
+      const data = await tmdbFetch('/search/movie', {query:q, with_original_language:'hi', include_adult:false, page:1});
+      const results = (data.results||[]).slice(0,8);
+      suggestionsList.innerHTML = results.map(r => {
+        const year = r.release_date ? ` (${r.release_date.split('-')[0]})` : '';
+        return `<div class="suggestion" data-id="${r.id}" data-title="${escapeHtml(r.title)}" data-year="${year}">
+                  <div style="font-weight:700">${escapeHtml(r.title)}${year}</div>
+                  <div class="small">${r.popularity ? 'pop '+Math.round(r.popularity) : ''}</div>
+                </div>`;
+      }).join('');
+      suggestionsList.style.display = results.length ? 'block' : 'none';
+      // attach clicks
+      Array.from(suggestionsList.querySelectorAll('.suggestion')).forEach(el=>{
+        el.onclick = async () => {
+          const id = el.dataset.id;
+          const title = el.dataset.title;
+          movieInput.value = title;
+          suggestionsList.style.display='none';
+          // store selection iframe: we'll fetch enriched when user clicks Play
+          movieInput.dataset.sel = id;
+        };
+      });
+    } catch (e) {
+      suggestionsList.style.display='none';
+      suggestionsList.innerHTML='';
+    }
+  }, 300);
+});
+
+/* ---------- TURN + TIMER ---------- */
+function startTimer() {
+  clearInterval(state.timerId);
+  state.timeLeft = 60;
+  timerEl.textContent = '60';
+  state.timerId = setInterval(() => {
+    state.timeLeft--;
+    timerEl.textContent = String(state.timeLeft).padStart(2,'0');
+    timerEl.classList.toggle('warn', state.timeLeft <= 10);
+    if (state.timeLeft <= 0) {
+      clearInterval(state.timerId);
+      // current player loses
+      const loser = state.currentPlayer;
+      const winner = (loser === 'human') ? (state.mode==='ai' ? 'CineBot' : 'Opponent') : 'You';
+      log(`${loser==='human'?'You':(loser==='ai'?'CineBot':'Opponent')} ran out of time and lost. Winner: ${winner}`);
+      alert(`Time's up! ${winner} wins.`);
+      state.started = false;
+    }
+  }, 1000);
+}
+
+function resetTimerAndSwitch() {
+  clearInterval(state.timerId);
+  // switch player
+  if (state.mode === 'ai') {
+    state.currentPlayer = state.currentPlayer === 'human' ? 'ai' : 'human';
+  } else {
+    // pass & play between human and human2
+    state.currentPlayer = state.currentPlayer === 'human' ? 'human2' : 'human';
+  }
+  startTimer();
+  updateUI();
+}
+
+/* ---------- PLAY BUTTON HANDLING ---------- */
+playBtn.onclick = async () => {
+  if (!state.started) { alert('Start a new game first'); return; }
+  if (state.currentPlayer !== 'human') { alert('Not your turn'); return; }
+  const qTitle = movieInput.value.trim();
+  if (!qTitle) return;
+  // attempt to use selected id if available
+  const selId = movieInput.dataset.sel;
+  let enriched = null;
+  try {
+    if (selId) {
+      const basic = { id: Number(selId), title: qTitle };
+      enriched = await fetchMovieEnriched(basic);
+    } else {
+      // fallback: search top result
+      const s = await tmdbFetch('/search/movie', {query:qTitle, with_original_language:'hi', page:1});
+      if (!s.results || !s.results.length) { alert('No matching Hindi movie found'); return; }
+      enriched = await fetchMovieEnriched(s.results[0]);
+    }
+  } catch (e) { alert('Search failed: '+e.message); return; }
+  const valid = validateMove(enriched);
+  if (typeof valid === 'string') { alert('Invalid move: '+valid); return; }
+  // apply move (choose allowed person(s) — pick one with least usage)
+  const allowed = valid.allowed.slice().sort((a,b) => (state.linkUsage[a]||0) - (state.linkUsage[b]||0));
+  const chosen = allowed.slice(0,1); // choose first allowed (could be extended to let user pick)
+  const ok = applyMove(enriched, chosen);
+  if (!ok) { alert('Could not play that move'); return; }
+  // after successful play
+  movieInput.value = ''; movieInput.dataset.sel = '';
+  resetTimerAndSwitch();
+  // if AI mode, trigger AI
+  if (state.mode === 'ai' && state.currentPlayer === 'ai') {
+    setTimeout(aiMove, 900 + Math.random()*800);
+  }
+};
+
+/* ---------- AI MOVE ---------- */
+async function aiMove() {
+  if (!state.started || state.currentPlayer !== 'ai') return;
+  // try options from cached pool first
+  for (let basic of state.pool) {
+    try {
+      const enriched = await fetchMovieEnriched(basic);
+      if (state.played.some(p => p.id === enriched.id)) continue;
+      // check shared and allowed
+      const shared = enriched.people.filter(p => state.lastPeople.includes(p));
+      const allowed = Array.from(new Set(shared)).filter(p => (state.linkUsage[p]||0) < 3);
+      if (allowed.length) {
+        // choose lowest-used allowed
+        const chosen = allowed.sort((a,b) => (state.linkUsage[a]||0) - (state.linkUsage[b]||0))[0];
+        applyMove(enriched, [chosen]);
+        resetTimerAndSwitch();
+        // back to human
+        return;
+      }
+    } catch (e) { /* skip errors */ }
+  }
+  // if no pool find, do broader search for candidates by searching each lastPeople name and trying their movies
+  for (let person of state.lastPeople.slice(0,12)) {
+    try {
+      const personData = await tmdbFetch('/search/person', {query: person, page:1});
+      const personRes = (personData.results || [])[0];
+      if (!personRes) continue;
+      const credits = await tmdbFetch(`/person/${personRes.id}/movie_credits`);
+      const movies = (credits.cast||[]).concat(credits.crew||[]).filter(m=>m.original_language==='hi');
+      for (let m of movies) {
+        if (state.played.some(p=>p.id===m.id)) continue;
+        try {
+          const enriched = await fetchMovieEnriched(m);
+          const shared = enriched.people.filter(p => state.lastPeople.includes(p));
+          const allowed = Array.from(new Set(shared)).filter(p => (state.linkUsage[p]||0) < 3);
+          if (allowed.length) {
+            const chosen = allowed.sort((a,b) => (state.linkUsage[a]||0) - (state.linkUsage[b]||0))[0];
+            applyMove(enriched, [chosen]);
+            resetTimerAndSwitch();
+            return;
+          }
+        } catch(e){/*skip*/}
+      }
+    } catch(e){/*skip*/}
+  }
+  // no valid moves
+  log('AI has no valid move and loses. You win!');
+  alert('AI has no valid move — you win!');
+  state.started = false;
+}
+
+/* ---------- Hint lifeline (simple) ---------- */
+hintBtn.onclick = () => {
+  if (!state.started) return;
+  const top = state.played[0];
+  const candidates = top ? top.people.filter(p => (state.linkUsage[p]||0) < 3) : [];
+  if (!candidates.length) return hintArea.textContent = 'No hint available';
+  hintArea.textContent = 'Hint: try linking via ' + candidates[0];
+  log('Hint used: ' + candidates[0]);
+};
+
+/* ---------- New game / start wiring ---------- */
+newGameBtn.onclick = () => {
+  if (confirm('Start a fresh new game?')) {
+    resetState();
+    updateUI();
+  }
+};
+startBtn.onclick = startGame;
+modeSelect.onchange = () => state.mode = modeSelect.value;
+
+/* ---------- small util ---------- */
+function escapeHtml(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+/* init */
+updateUI();
+
+</script>
+</body>
+</html>
